@@ -1,0 +1,11 @@
+"/c/Program Files/PostgreSQL/16/bin/psql.exe" --version
+
+"/c/Program Files/PostgreSQL/18/bin/psql.exe" -h localhost -p 5432 -U postgres -d car_rental -v ON_ERROR_STOP=1 -f script_insertBrandsModels.sql
+
+"/c/Program Files/PostgreSQL/18/bin/psql.exe" -h localhost -p 5432 -U postgres -d car_rental -v ON_ERROR_STOP=1 -f import_cars.sql
+
+"/c/Program Files/PostgreSQL/18/bin/psql.exe" -h localhost -p 5432 -U postgres -d car_rental -v ON_ERROR_STOP=1 -f import_clients.sql
+
+"/c/Program Files/PostgreSQL/18/bin/psql.exe" -h localhost -p 5432 -U postgres -d car_rental -v ON_ERROR_STOP=1 -f import_rentals.sql
+
+"/c/Program Files/PostgreSQL/18/bin/psql.exe" -h localhost -p 5432 -U postgres -d car_rental -v ON_ERROR_STOP=1 -f generateDataToTable.sql
