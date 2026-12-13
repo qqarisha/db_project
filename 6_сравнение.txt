@@ -1,0 +1,35 @@
+﻿Пункт 6. Оптимизация и производительность
+
+В базе данных 216 606 строк:
+- clients 25 000 
+- cars 30 000 
+- rentals 50 000
+- rental_cars 50 000 
+- payments 38 392 
+- rental_returns 23 214
+
+Три запроса:
+  Q1 - клиенты с суммой оплат > 50 000 (JOIN + GROUP BY + HAVING)
+  Q2 - рейтинг машин в категории (JOIN + RANK)
+  Q3 - помесячная сводка аренд (агрегация по датам)
+
+Q1 до индексов 64.3 ms, после 57.1 ms (−11%) Hash Join; Seq Scan почти по всем строкам)
+Q2 до индексов 304.8 ms, после 303.0 ms (~0%) Filter status → Bitmap/Index Scan idx_rentals_status; узкое место — Sort + WindowAgg
+Q3 до индексов 61.9 ms, после 61.8 ms (~0%) Hash Join + Seq Scan (нужны все строки)
+
+Индексы:
+  idx_rentals_client_id - JOIN clients←rentals (Q1)
+  idx_rentals_status - фильтр status='completed' (Q2)
+  idx_rental_cars_car_id - JOIN cars←rental_cars (Q2)
+  idx_rental_cars_rental_id - JOIN rentals↔rental_cars (Q2, Q3)
+  idx_cars_model_id - JOIN cars→car_models (Q2)
+
+Почему ускорение слабое:
+  1)Запросы аналитические: читают почти ВСЮ таблицу → Seq Scan часто дешевле индекса
+  2)Данные (~200k) помещаются в кэш → диск почти не тормозит
+  3)Основное время Q2 это сортировка и оконная функция, индекс это не убирает
+
+
+INSERT/UPDATE в rentals, rental_cars, cars стали чуть дороже, так как каждое изменение обновляет и таблицу, и индексы.
+Индексы создавали после загрузки большого набора.
+

@@ -1,0 +1,159 @@
+﻿Наполнение:
+clients 25000, cars 30000, rentals 50000, rental_cars 50000, payments 38392, rental_returns 23214
+Всего 216606 строк
+
+Сравнение Execution Time:
+  Q1 оплаты > 50k: до 64.3 ms после 57.1 ms
+  Q2 рейтинг машин: до 304.8 ms после 303.0 ms
+  Q3 помесячная сводка: до 61.9 ms после 61.8 ms
+
+Актуальные планы EXPLAIN (ANALYZE, BUFFERS) на текущих индексах:
+SET
+       t        | count 
+----------------+-------
+ rental_returns | 23214
+ clients        | 25000
+ cars           | 30000
+ payments       | 38392
+ rentals        | 50000
+ rental_cars    | 50000
+(6 rows)
+
+Индексы:            
+ idx_cars_model_id
+ idx_rental_cars_car_id
+ idx_rental_cars_rental_id
+ idx_rentals_client_id
+ idx_rentals_status
+(5 rows)
+
+QUERY PLAN:                             
+ Sort  (cost=4128.01..4148.85 rows=8333 width=54) (actual time=54.051..54.053 rows=0.00 loops=1)
+   Sort Key: (sum(p.amount)) DESC
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=863
+   ->  HashAggregate  (cost=3210.34..3585.34 rows=8333 width=54) (actual time=54.028..54.030 rows=0.00 loops=1)
+         Group Key: c.client_id
+         Filter: (sum(p.amount) > '50000'::numeric)
+         Batches: 1  Memory Usage: 7697kB
+         Rows Removed by Filter: 19642
+         Buffers: shared hit=860
+         ->  Hash Join  (cost=1982.32..3018.38 rows=38392 width=27) (actual time=16.160..37.502 rows=38392.00 loops=1)
+               Hash Cond: (r.client_id = c.client_id)
+               Buffers: shared hit=860
+               ->  Hash Join  (cost=1134.82..2070.08 rows=38392 width=9) (actual time=9.375..23.050 rows=38392.00 loops=1)
+                     Hash Cond: (r.rental_id = p.rental_id)
+                     Buffers: shared hit=575
+                     ->  Seq Scan on rentals r  (cost=0.00..804.00 rows=50000 width=8) (actual time=0.023..2.167 rows=50000.00 loops=1)
+                           Buffers: shared hit=304
+                     ->  Hash  (cost=654.92..654.92 rows=38392 width=9) (actual time=9.252..9.252 rows=38392.00 loops=1)
+                           Buckets: 65536  Batches: 1  Memory Usage: 2162kB
+                           Buffers: shared hit=271
+                           ->  Seq Scan on payments p  (cost=0.00..654.92 rows=38392 width=9) (actual time=0.010..3.999 rows=38392.00 loops=1)
+                                 Buffers: shared hit=271
+               ->  Hash  (cost=535.00..535.00 rows=25000 width=22) (actual time=6.703..6.703 rows=25000.00 loops=1)
+                     Buckets: 32768  Batches: 1  Memory Usage: 1588kB
+                     Buffers: shared hit=285
+                     ->  Seq Scan on clients c  (cost=0.00..535.00 rows=25000 width=22) (actual time=0.013..3.095 rows=25000.00 loops=1)
+                           Buffers: shared hit=285
+ Planning:
+   Buffers: shared hit=96
+ Planning Time: 0.650 ms
+ Execution Time: 55.052 ms
+(32 rows)
+
+QUERY PLAN:
+ Incremental Sort  (cost=10738.47..17806.96 rows=50000 width=147) (actual time=275.316..307.295 rows=30000.00 loops=1)
+   Sort Key: cm.category, (rank() OVER w1)
+   Presorted Key: cm.category
+   Full-sort Groups: 5  Sort Method: quicksort  Average Memory: 28kB  Peak Memory: 28kB
+   Pre-sorted Groups: 5  Sort Method: quicksort  Average Memory: 520kB  Peak Memory: 1136kB
+   Buffers: shared hit=969
+   ->  WindowAgg  (cost=10706.11..15186.51 rows=50000 width=147) (actual time=270.402..300.997 rows=30000.00 loops=1)
+         Window: w1 AS (PARTITION BY cm.category ORDER BY (count(DISTINCT r.rental_id)) ROWS UNBOUNDED PRECEDING)
+         Storage: Memory  Maximum Storage: 17kB
+         Buffers: shared hit=963
+         ->  Incremental Sort  (cost=10706.02..14311.51 rows=50000 width=139) (actual time=270.388..289.463 rows=30000.00 loops=1)
+               Sort Key: cm.category, (count(DISTINCT r.rental_id)) DESC
+               Presorted Key: cm.category
+               Full-sort Groups: 5  Sort Method: quicksort  Average Memory: 28kB  Peak Memory: 28kB
+               Pre-sorted Groups: 5  Sort Method: quicksort  Average Memory: 499kB  Peak Memory: 1029kB
+               Buffers: shared hit=963
+               ->  GroupAggregate  (cost=10691.06..11691.06 rows=50000 width=139) (actual time=268.488..283.478 rows=30000.00 loops=1)
+                     Group Key: cm.category, c.registration_number
+                     Buffers: shared hit=963
+                     ->  Sort  (cost=10691.06..10816.06 rows=50000 width=135) (actual time=268.478..270.690 rows=50000.00 loops=1)
+                           Sort Key: cm.category, c.registration_number, r.rental_id
+                           Sort Method: quicksort  Memory: 3539kB
+                           Buffers: shared hit=963
+                           ->  Hash Left Join  (cost=2105.51..3369.15 rows=50000 width=135) (actual time=12.367..42.718 rows=50000.00 loops=1)
+                                 Hash Cond: (rc.rental_id = r.rental_id)
+                                 Buffers: shared hit=960
+                                 ->  Hash Join  (cost=957.75..2090.13 rows=50000 width=135) (actual time=7.072..28.986 rows=50000.00 loops=1)
+                                       Hash Cond: (c.model_id = cm.model_id)
+                                       Buffers: shared hit=635
+                                       ->  Hash Right Join  (cost=941.00..1940.27 rows=50000 width=21) (actual time=7.038..21.862 rows=50000.00 loops=1)
+                                             Hash Cond: (rc.car_id = c.car_id)
+                                             Buffers: shared hit=634
+                                             ->  Seq Scan on rental_cars rc  (cost=0.00..868.00 rows=50000 width=8) (actual time=0.022..2.524 rows=50000.00 loops=1)
+                                                   Buffers: shared hit=368
+                                             ->  Hash  (cost=566.00..566.00 rows=30000 width=17) (actual time=6.893..6.894 rows=30000.00 loops=1)
+                                                   Buckets: 32768  Batches: 1  Memory Usage: 1780kB
+                                                   Buffers: shared hit=266
+                                                   ->  Seq Scan on cars c  (cost=0.00..566.00 rows=30000 width=17) (actual time=0.012..3.210 rows=30000.00 loops=1)
+                                                         Buffers: shared hit=266
+                                       ->  Hash  (cost=13.00..13.00 rows=300 width=122) (actual time=0.025..0.025 rows=24.00 loops=1)
+                                             Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                                             Buffers: shared hit=1
+                                             ->  Seq Scan on car_models cm  (cost=0.00..13.00 rows=300 width=122) (actual time=0.016..0.018 rows=24.00 loops=1)
+                                                   Buffers: shared hit=1
+                                 ->  Hash  (cost=857.89..857.89 rows=23190 width=4) (actual time=5.208..5.208 rows=23214.00 loops=1)
+                                       Buckets: 32768  Batches: 1  Memory Usage: 1073kB
+                                       Buffers: shared hit=325
+                                       ->  Bitmap Heap Scan on rentals r  (cost=264.01..857.89 rows=23190 width=4) (actual time=0.554..2.774 rows=23214.00 loops=1)
+                                             Recheck Cond: ((status)::text = 'completed'::text)
+                                             Heap Blocks: exact=304
+                                             Buffers: shared hit=325
+                                             ->  Bitmap Index Scan on idx_rentals_status  (cost=0.00..258.21 rows=23190 width=0) (actual time=0.510..0.510 rows=23214.00 loops=1)
+                                                   Index Cond: ((status)::text = 'completed'::text)
+                                                   Index Searches: 1
+                                                   Buffers: shared hit=21
+ Planning:
+   Buffers: shared hit=117
+ Planning Time: 2.309 ms
+ Execution Time: 308.954 ms
+(59 rows)
+
+QUERY PLAN:              
+ Sort  (cost=4319.39..4319.39 rows=2 width=44) (actual time=62.218..62.220 rows=2.00 loops=1)
+   Sort Key: ((date_trunc('month'::text, rc.start_date))::date)
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=946
+   ->  HashAggregate  (cost=4319.34..4319.38 rows=2 width=44) (actual time=62.204..62.206 rows=2.00 loops=1)
+         Group Key: (date_trunc('month'::text, rc.start_date))::date
+         Batches: 1  Memory Usage: 32kB
+         Buffers: shared hit=943
+         ->  Hash Left Join  (cost=2563.82..3944.34 rows=50000 width=9) (actual time=17.517..53.741 rows=50000.00 loops=1)
+               Hash Cond: (r.rental_id = p.rental_id)
+               Buffers: shared hit=943
+               ->  Hash Join  (cost=1429.00..2428.26 rows=50000 width=12) (actual time=8.436..22.807 rows=50000.00 loops=1)
+                     Hash Cond: (rc.rental_id = r.rental_id)
+                     Buffers: shared hit=672
+                     ->  Seq Scan on rental_cars rc  (cost=0.00..868.00 rows=50000 width=12) (actual time=0.011..2.299 rows=50000.00 loops=1)
+                           Buffers: shared hit=368
+                     ->  Hash  (cost=804.00..804.00 rows=50000 width=4) (actual time=8.323..8.323 rows=50000.00 loops=1)
+                           Buckets: 65536  Batches: 1  Memory Usage: 2270kB
+                           Buffers: shared hit=304
+                           ->  Seq Scan on rentals r  (cost=0.00..804.00 rows=50000 width=4) (actual time=0.007..3.161 rows=50000.00 loops=1)
+                                 Buffers: shared hit=304
+               ->  Hash  (cost=654.92..654.92 rows=38392 width=9) (actual time=8.895..8.896 rows=38392.00 loops=1)
+                     Buckets: 65536  Batches: 1  Memory Usage: 2162kB
+                     Buffers: shared hit=271
+                     ->  Seq Scan on payments p  (cost=0.00..654.92 rows=38392 width=9) (actual time=0.038..3.219 rows=38392.00 loops=1)
+                           Buffers: shared hit=271
+ Planning:
+   Buffers: shared hit=51
+ Planning Time: 0.349 ms
+ Execution Time: 62.655 ms
+(30 rows)
+
