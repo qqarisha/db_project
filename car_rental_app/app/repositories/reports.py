@@ -7,7 +7,7 @@ from psycopg import sql
 from ..schemas.common import PageQuery
 from .common import Row, filtered_query, page_rows
 
-QUERIES_PATH = Path(__file__).resolve().parents[3] / "db_project" / "analytical_queries.sql"
+QUERIES_PATH = Path(__file__).resolve().parents[3] / "analytical_queries.sql"
 
 
 @lru_cache(maxsize=1)

@@ -1,0 +1,10 @@
+.git
+**/.venv
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+car_rental_app/.env
+car_rental_app/.env.test
+car_rental_app/.env.docker
+car_rental_app/tests
+data/

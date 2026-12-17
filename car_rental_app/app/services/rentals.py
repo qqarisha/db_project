@@ -26,6 +26,7 @@ def register_return(rental_car_id: int, body: ReturnCreate) -> ReturnRegistered:
     except RaiseException as exc:
         # Функция и триггер используют P0001 для нескольких разных причин отказа.
         message = exc.diag.message_primary or ""
+        print("REGISTER_RETURN ERROR:", repr(message))
         if message == f"Позиция аренды {rental_car_id} не найдена.":
             raise RecordNotFound("Позиция аренды не найдена.") from exc
         if message.startswith("Возврат возможен только для действующей аренды."):
