@@ -74,6 +74,60 @@ END;
 $$;
 
 
+-- активировать аренду и выдать автомобили
+CREATE OR REPLACE FUNCTION public.activate_rental(p_rental_id INTEGER)
+RETURNS VOID
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_status VARCHAR(15);
+    v_car_id INTEGER;
+BEGIN
+    SELECT r.status
+    INTO v_status
+    FROM public.rentals AS r
+    WHERE r.rental_id = p_rental_id
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Аренда % не найдена.', p_rental_id
+            USING ERRCODE = 'P0002';
+    END IF;
+
+    IF v_status <> 'planned' THEN
+        RAISE EXCEPTION 'Активировать можно только запланированную аренду.'
+            USING ERRCODE = '23514';
+    END IF;
+
+    FOR v_car_id IN
+        SELECT DISTINCT rc.car_id
+        FROM public.rental_cars AS rc
+        WHERE rc.rental_id = p_rental_id
+        ORDER BY rc.car_id
+    LOOP
+        UPDATE public.cars
+        SET status = 'not_returned'
+        WHERE car_id = v_car_id
+          AND status = 'returned';
+
+        IF NOT FOUND THEN
+            RAISE EXCEPTION 'Автомобиль % ещё не возвращён.', v_car_id
+                USING ERRCODE = '23514';
+        END IF;
+    END LOOP;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'В аренде % нет автомобилей.', p_rental_id
+            USING ERRCODE = '23514';
+    END IF;
+
+    UPDATE public.rentals
+    SET status = 'active'
+    WHERE rental_id = p_rental_id;
+END;
+$$;
+
+
 --проверка ошибок 4.4, 5.1
 BEGIN;
 
