@@ -14,7 +14,6 @@ CREATE TEMP TABLE cars_import_raw (
 
 \copy cars_import_raw (model_id, registration_number, year, daily_price, status) FROM 'cars_import_example.csv' WITH (FORMAT csv, HEADER true, ENCODING 'UTF8')
 
--- Convert values only after checking that they can be parsed safely.
 CREATE TEMP TABLE cars_import_parsed ON COMMIT DROP AS
 WITH cleaned AS (
     SELECT
@@ -40,7 +39,6 @@ FROM cleaned;
 
 DO $validate$
 DECLARE
-    -- Keep these values in sync with cars.valid_car_status.
     allowed_statuses CONSTANT text[] := ARRAY['returned', 'not_returned'];
     validation_errors text;
 BEGIN

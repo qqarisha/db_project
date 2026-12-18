@@ -3,7 +3,7 @@ from datetime import datetime
 from psycopg.errors import UndefinedFunction
 
 from ..database import DatabaseConnection, connection
-from ..errors import ActivationUnavailable
+from ..errors import ActivationUnavailable, OperationConflict
 from .common import Row, Table, require_row
 
 rentals = Table(
@@ -67,6 +67,27 @@ def register_return(
     ).fetchone()
     return row["car_id"]
 
+def delete_rental(rental_id: int) -> None:
+    with connection() as conn:
+        row = conn.execute(
+            """
+            SELECT status
+            FROM public.rentals
+            WHERE rental_id = %s
+            FOR UPDATE
+            """,
+            (rental_id,),
+        ).fetchone()
+
+        row = require_row(row, rentals.not_found)
+
+        if row["status"] == "active":
+            raise OperationConflict("Нельзя удалить активную аренду.")
+
+        conn.execute(
+            "DELETE FROM public.rentals WHERE rental_id = %s",
+            (rental_id,),
+        )
 
 def rental_detail(rental_id: int) -> Row:
     with connection(read_only=True) as conn:

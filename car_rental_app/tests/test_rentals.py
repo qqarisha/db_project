@@ -1,8 +1,6 @@
-
 import os
 import uuid
 from datetime import datetime, timedelta, timezone
-
 import psycopg
 import pytest
 
@@ -269,3 +267,68 @@ def test_create_rental_rollback(client, rental_data):
         ).fetchone()[0]
 
     assert count == 0
+
+def test_delete_active_rental_rejected(client, rental_data):
+    start, end = rental_dates()
+
+    # Создаём аренду с двумя автомобилями
+    response = client.post(
+        "/api/rentals",
+        json={
+            "client_id": rental_data["client_id"],
+            "car_ids": rental_data["car_ids"],
+            "start_date": start,
+            "end_date": end,
+        },
+    )
+    assert response.status_code == 201
+
+    rental_id = response.json()["rental_id"]
+
+    # Активируем аренду
+    response = client.post(f"/api/rentals/{rental_id}/activate")
+    assert response.status_code == 200
+    assert response.json()["status"] == "active"
+
+    # Запоминаем позиции аренды
+    with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+        positions_before = conn.execute(
+            """
+            SELECT rental_car_id, car_id, start_date, end_date
+            FROM rental_cars
+            WHERE rental_id = %s
+            ORDER BY rental_car_id
+            """,
+            (rental_id,),
+        ).fetchall()
+
+    assert len(positions_before) == 2
+
+    # Пытаемся удалить активную аренду
+    response = client.delete(f"/api/rentals/{rental_id}")
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Нельзя удалить активную аренду."
+
+    # Проверяем сохранность данных в БД
+    with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+        rental = conn.execute(
+            """
+            SELECT status FROM rentals
+            WHERE rental_id = %s
+            """,
+            (rental_id,),
+        ).fetchone()
+
+        positions_after = conn.execute(
+            """
+            SELECT rental_car_id, car_id, start_date, end_date
+            FROM rental_cars
+            WHERE rental_id = %s
+            ORDER BY rental_car_id
+            """,
+            (rental_id,),
+        ).fetchall()
+
+    assert rental is not None
+    assert rental[0] == "active"
+    assert positions_after == positions_before

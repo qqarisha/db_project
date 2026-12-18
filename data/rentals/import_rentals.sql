@@ -28,7 +28,6 @@ FROM cleaned;
 
 DO $validate$
 DECLARE
-    -- Keep these values in sync with rentals.valid_rental_status.
     allowed_statuses CONSTANT text[] := ARRAY['planned', 'active', 'cancelled', 'completed'];
     validation_errors text;
 BEGIN

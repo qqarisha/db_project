@@ -37,11 +37,11 @@ def get_rental(rental_id: Id):
 
 @rentals.delete(
     "/{rental_id}", status_code=204, response_class=Response, summary="Удалить аренду",
-    description="PostgreSQL каскадно удаляет позиции аренды, их возвраты и связанный платёж.",
+    description="Удаление активной аренды запрещено. При удалении остальных аренд каскадно удаляются позиции, возвраты и связанный платёж.",
     responses=NOT_FOUND | CONFLICT,
 )
 def delete_rental(rental_id: Id):
-    repository.rentals.delete(rental_id)
+    repository.delete_rental(rental_id)
 
 
 @rentals.post(
