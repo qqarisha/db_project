@@ -96,4 +96,23 @@ JOIN rentals r ON r.rental_id = rc.rental_id
 WHERE r.status = 'completed'
 ON CONFLICT (rental_car_id) DO NOTHING;
 
+WITH active_cars AS (
+    SELECT DISTINCT rc.car_id
+    FROM public.rental_cars AS rc
+    JOIN public.rentals AS r ON r.rental_id = rc.rental_id
+    LEFT JOIN public.rental_returns AS rr ON rr.rental_car_id = rc.rental_car_id
+    WHERE r.status = 'active'
+      AND rr.rental_car_id IS NULL
+), expected_status AS (
+    SELECT c.car_id,
+           CASE WHEN ac.car_id IS NULL THEN 'returned' ELSE 'not_returned' END AS status
+    FROM public.cars AS c
+    LEFT JOIN active_cars AS ac ON ac.car_id = c.car_id
+)
+UPDATE public.cars AS c
+SET status = es.status
+FROM expected_status AS es
+WHERE c.car_id = es.car_id
+AND c.status <> es.status;
+
 COMMIT;

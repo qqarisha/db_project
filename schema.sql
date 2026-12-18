@@ -36,6 +36,7 @@ CREATE TABLE rentals
 (
 	rental_id SERIAL PRIMARY KEY,
 	client_id INTEGER NOT NULL REFERENCES clients (client_id) ON DELETE RESTRICT,
+	created_at TIMESTAMPTZ DEFAULT now(),
 	status VARCHAR(15) NOT NULL CONSTRAINT valid_rental_status CHECK (status IN ('planned', 'active', 'cancelled', 'completed'))
 );
 
